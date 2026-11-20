@@ -240,6 +240,53 @@ assert_equals "v1.14.1" "$(talos_target_version "$tmp/repo")" \
 assert_equals "" "$(talos_target_version "$tmp/saknas")" \
     "target_version: tomt när generatorn saknas"
 
+# --- talos_select_node_names -----------------------------------------------
+# Nodnamnsmönster: exakta namn och glob-mönster ("worker-*").
+cat > "$tmp/nodes.yaml" <<'EOF'
+nodes:
+  - name: controlplane-1
+    ip: "10.10.10.11"
+  - name: worker-1
+    ip: "10.10.10.21"
+  - name: worker-2
+    ip: "10.10.10.22"
+  - name: worker-3
+    ip: "10.10.10.23"
+EOF
+
+assert_equals "worker-2" \
+    "$(talos_select_node_names 'worker-2' "$YQ_BIN" "$tmp/nodes.yaml")" \
+    "select_node_names: exakt nodnamn matchas"
+
+assert_equals "$(printf 'worker-1\nworker-2\nworker-3')" \
+    "$(talos_select_node_names 'worker-*' "$YQ_BIN" "$tmp/nodes.yaml")" \
+    "select_node_names: glob-mönster matchar flera noder"
+
+assert_equals "controlplane-1" \
+    "$(talos_select_node_names 'controlplane-*' "$YQ_BIN" "$tmp/nodes.yaml")" \
+    "select_node_names: prefix matchar en nod"
+
+assert_equals "" \
+    "$(talos_select_node_names 'worker-99' "$YQ_BIN" "$tmp/nodes.yaml")" \
+    "select_node_names: okänt namn ger tomt resultat"
+
+assert_equals "" \
+    "$(talos_select_node_names 'nope-*' "$YQ_BIN" "$tmp/nodes.yaml")" \
+    "select_node_names: glob utan träff ger tomt resultat"
+
+assert_equals "$(printf 'worker-1\nworker-3')" \
+    "$(talos_select_node_names "$(printf 'worker-1\nworker-3')" "$YQ_BIN" "$tmp/nodes.yaml")" \
+    "select_node_names: flera mönster kan anges"
+
+# Mönstret ska inte tolkas som kod - $() och bakslagar ska vara literala.
+assert_equals "" \
+    "$(talos_select_node_names '$(echo worker-1)' "$YQ_BIN" "$tmp/nodes.yaml")" \
+    "select_node_names: kommandoutbyggnad i mönster utvärderas inte"
+
+assert_equals "" \
+    "$(talos_select_node_names 'worker-1; rm -rf /' "$YQ_BIN" "$tmp/nodes.yaml")" \
+    "select_node_names: metatecken i mönster utvärderas inte"
+
 # --- talos_build_node_config -----------------------------------------------
 # Bygger nodens config utifrån referensnodens dokument. Kontrollerar att
 # controlplane-dokumenten tas bort för workers och att hostname/token/

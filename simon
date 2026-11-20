@@ -589,7 +589,7 @@ show_help() {
     echo "Talos commands:"
     echo "  talos dashboard"
     echo "  talos upgrade"
-    echo "  talos update config [nodnamn]"
+    echo "  talos update config [nodnamn|mönster ...]   t.ex. 'worker-*'"
     echo "  talos health"
     echo "  talos update kubeconfig"
     echo "  talos reboot all"

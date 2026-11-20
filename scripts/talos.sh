@@ -699,11 +699,68 @@ main_talos_update_config() (
     }
     trap 'rm -rf -- "$config_dir"' EXIT
     chmod 700 "$config_dir" || return 1
-    _main_talos_update_config_impl "${1:-}" "$config_dir"
+
+    # Flera argument kan anges (t.ex. "simon talos update config worker-1 worker-2").
+    # De slås ihop till en nyckellista, en per rad.
+    local targets="" arg
+    for arg in "$@"; do
+        [ -z "$arg" ] && continue
+        if [ -z "$targets" ]; then
+            targets="$arg"
+        else
+            targets="$targets"$'\n'"$arg"
+        fi
+    done
+
+    _main_talos_update_config_impl "$targets" "$config_dir"
 )
 
 record_talos_node_failure() {
     printf '%s\n' "$2" >> "$1/failed-nodes"
+}
+
+# Väljer de nodnamn i nodes.yaml som matchar de givna mönstren.
+#
+# Argument:
+#   $1 - mönster, ett per rad (tomt = alla noder)
+#   $2 - sökväg till yq (mikefarah)
+#   $3 - sökväg till nodes.yaml
+#
+# Exakta namn matchas exakt. Namn med glob-tecken (*, ?, [) matchas som
+# glob-mönster, t.ex. "worker-*". Mönstren jämförs utan att tolkas som
+# kod - case-mönstermatchning används, inte eval.
+talos_select_node_names() {
+    local targets="$1" yq_bin="$2" nodes_file="$3"
+    local name pattern result="" has_glob=false
+
+    [ -z "$targets" ] && return 0
+
+    case "$targets" in
+        *[\*\?\[]*) has_glob=true ;;
+    esac
+
+    while IFS= read -r name; do
+        name=$(printf '%s' "$name" | tr -d '"')
+        [ -z "$name" ] && continue
+
+        while IFS= read -r pattern; do
+            [ -z "$pattern" ] && continue
+            if [ "$has_glob" = true ]; then
+                # Namnet mönstras utan citattecken runt mönstret - det är det
+                # som gör att glob-tecken fungerar. Ingen filnamnsxpansion sker.
+                case "$name" in
+                    $pattern) result="$result$name"$'\n'; break ;;
+                esac
+            elif [ "$name" = "$pattern" ]; then
+                result="$result$name"$'\n'
+                break
+            fi
+        done <<EOF
+$targets
+EOF
+    done < <("$yq_bin" '.nodes[].name' "$nodes_file" 2>/dev/null)
+
+    printf '%s' "$result"
 }
 
 _main_talos_update_config_impl() {
@@ -766,12 +823,13 @@ _main_talos_update_config_impl() {
         echo "Uppdaterar alla noder..."
         node_names=$("$YQ" '.nodes[].name' nodes.yaml)
     else
-        if ! "$YQ" ".nodes[] | select(.name == \"$target_node_name\")" nodes.yaml | grep -q .; then
-            echo "Ingen nod med namn $target_node_name hittades."
+        node_names=$(talos_select_node_names "$target_node_name" "$YQ" nodes.yaml)
+        if [ -z "$node_names" ]; then
+            echo "Ingen nod matchade mönstret: $target_node_name"
             return 1
         fi
-        echo "Uppdaterar endast noden $target_node_name..."
-        node_names="$target_node_name"
+        echo "Uppdaterar noder:"
+        printf '%s\n' "$node_names" | sed 's/^/  - /'
     fi
 
     echo "$node_names" | while IFS= read -r node_name; do
@@ -1016,7 +1074,12 @@ _main_talos_update_config_impl() {
 
                     echo "$upgrade_output" | sed 's/^/    /'
 
-                    if [ $upgrade_rc -ne 0 ] && ! echo "$upgrade_output" | grep -qi "no upgrade\|already"; then
+                    # talosctl returnar fel om cordoning misslyckas (nod som inte
+                    # finns i Kubernetes), trots att själva uppgraderingen
+                    # lyckades. "upgrade completed" betyder att installationen
+                    # var OK - cordoningen är då inte ett verkligt fel.
+                    if [ $upgrade_rc -ne 0 ] && ! echo "$upgrade_output" \
+                        | grep -qi "no upgrade\|already\|upgrade completed\|installation of .* complete"; then
                         echo "  ⚠️ Upgrade misslyckades"
                         record_talos_node_failure "$config_dir" "$node_name"
                     else
@@ -1204,7 +1267,7 @@ _main_talos_update_config_impl() {
     if [ -z "$target_node_name" ]; then
         message="Konfiguration har applicerats på alla noder."
     else
-        message="Konfiguration har applicerats på noden $target_node_name."
+        message="Konfiguration har applicerats på noderna: $(printf '%s' "$node_names" | tr '\n' ' ')"
     fi
     echo "$message"
 }
