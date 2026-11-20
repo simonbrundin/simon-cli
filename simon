@@ -13,6 +13,7 @@ source "$SCRIPT_DIR/scripts/ai.sh"
 source "$SCRIPT_DIR/scripts/install.sh"
 source "$SCRIPT_DIR/scripts/config.sh"
 source "$SCRIPT_DIR/scripts/pxe.sh"
+source "$SCRIPT_DIR/scripts/kvm.sh"
 source "$SCRIPT_DIR/scripts/pxe-flash.sh"
 source "$SCRIPT_DIR/scripts/ceph.sh"
 source "$SCRIPT_DIR/scripts/kubernetes.sh"
@@ -274,6 +275,7 @@ main() {
                 ;;
             trip) shift; main_trip "$@" ;;
             traceroute) shift; main_trip "$@" ;;
+            kvm) main_kvm ;;
             pr) main_pr ;;
             *) echo "Unknown command: $1" ;;
         esac
@@ -555,6 +557,7 @@ show_help() {
     echo "  vpn down          Disconnect VPN"
     echo "  disk [path]       Disk usage analysis"
     echo "  flash             Flash device via PXE"
+    echo "  kvm               Choose a KVM port with fzf, switch to it, and open its web UI"
     echo "  xfs               Prepare disk for Longhorn"
     echo "  speed             Speed test"
     echo "  edit cron         Edit cron jobs"
@@ -874,6 +877,7 @@ else
                 ;;
             trip) shift; main_trip "$@" ;;
             traceroute) shift; main_trip "$@" ;;
+            kvm) shift; main_kvm "$@" ;;
             kill) shift; main_kill "$@" ;;
             pr) main_pr ;;
             *) echo "Unknown command: $1" ;;
