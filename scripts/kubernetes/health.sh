@@ -437,10 +437,11 @@ k8s_health_restart_hint() {
 # =============================================================================
 # Talos API certificates
 #
-# Talos issues the Talos API server certificate with a short lifetime. If the
-# node cannot renew it (e.g. it is not part of the cluster) the certificate
-# expires and the node becomes unreachable over the Talos API even though the
-# node itself is alive and running.
+# Talos automatically rotates Talos API server certificates. They intentionally
+# have a short lifetime, so a valid certificate with less than 48 hours left is
+# normal and must not be reported as an incident. An expired certificate (or no
+# TLS handshake) is still an incident: it means the node could not renew it or
+# apid is not serving correctly.
 # =============================================================================
 
 k8s_health_check_talos_certs() {
@@ -480,15 +481,17 @@ k8s_health_check_talos_certs() {
             K8S_HEALTH_CERT_ERROR=1
             expired=$((expired + 1))
         elif [ "$hours" -le 48 ]; then
-            echo -e "${K8S_HEALTH_YELLOW}  ⚠ $name ($ip) - API-certifikat går ut om $hours timmar${K8S_HEALTH_RESET}"
-            k8s_health_warn "Talos API-certifikat på $name ($ip) går ut om $hours timmar"
+            # Short-lived Talos API server certificates are renewed automatically.
+            # Keep this informational so every healthy node does not look broken.
+            echo -e "${K8S_HEALTH_BLUE}  ℹ $name ($ip) - kortlivat Talos API-certifikat, förnyas automatiskt (gäller $hours timmar till)${K8S_HEALTH_RESET}"
+            k8s_health_info "$name: Talos API-certifikatet är giltigt och hanteras automatiskt av Talos"
         else
             echo -e "${K8S_HEALTH_GREEN}  ✓ $name ($ip) - API-certifikat gäller i $days dagar${K8S_HEALTH_RESET}"
         fi
     done < <(k8s_health_node_list)
 
     if [ "$expired" -gt 0 ] || [ "$broken" -gt 0 ]; then
-        k8s_health_suggest "Sätt machine.ca.aggregatedWorkerRole: \"\" i machine config för att undvika 24-timmarscertifikat"
+        k8s_health_suggest "Kontrollera tidssynk, nodmedlemskap och apid-loggar; Talos ska förnya servercertifikat automatiskt"
     fi
 }
 
