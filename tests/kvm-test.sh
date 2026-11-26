@@ -99,7 +99,7 @@ assert_equals '-T pxe python3 - switch 4' "$(cat "$KVM_TEST_SSH_CALL")" \
 assert_equals '# stand-in for the local, corrected kvmctl.py sent to the PXE server' \
     "$(cat "$KVM_TEST_SSH_STDIN")" 'kvmctl-källan skickas till PXE'
 sleep 0.1
-assert_equals 'http://10.10.10.81' "$(cat "$KVM_TEST_CHROMIUM_CALL")" \
+assert_equals 'http://10.10.10.5' "$(cat "$KVM_TEST_CHROMIUM_CALL")" \
     'KVM-sidan öppnas när Chromium inte körs'
 
 # Reuse a Chromium window on another workspace instead of opening a new
@@ -109,14 +109,14 @@ assert_equals 'http://10.10.10.81' "$(cat "$KVM_TEST_CHROMIUM_CALL")" \
 export KVM_TEST_HYPR_JSON='[{"class":"chromium","title":"Other page - Chromium","address":"0xabc","workspace":{"id":2},"focusHistoryID":1}]'
 main_kvm >/dev/null
 sleep 0.1
-assert_equals 'http://10.10.10.81' "$(cat "$KVM_TEST_CHROMIUM_CALL")" \
+assert_equals 'http://10.10.10.5' "$(cat "$KVM_TEST_CHROMIUM_CALL")" \
     'KVM-URL skickas till befintligt Chromium-fönster utan nyfönsterflagga'
 assert_contains "$(cat "$KVM_TEST_HYPR_ACTIONS")" \
     'dispatch focuswindow address:0xabc' 'Chromium-fönstret på annan workspace fokuseras'
 
 # Chromium DevTools can inspect all tabs, including background tabs.
 : >"$KVM_TEST_CHROMIUM_CALL"
-export KVM_TEST_CDP_RESPONSE='[{"type":"page","url":"http://10.10.10.81/"}]'
+export KVM_TEST_CDP_RESPONSE='[{"type":"page","url":"http://10.10.10.5/"}]'
 export KVM_TEST_FZF_CHOICE='Port 1 - controlplane-1'
 main_kvm >/dev/null
 sleep 0.1
@@ -137,7 +137,7 @@ export KVM_TEST_HYPR_JSON='[]'
 "$repo/simon" kvm >/dev/null
 sleep 0.1
 assert_contains "$(cat "$KVM_TEST_CHROMIUM_CALL")" \
-    'http://10.10.10.81' 'simon kvm går via KVM-väljaren'
+    'http://10.10.10.5' 'simon kvm går via KVM-väljaren'
 
 if (( failures > 0 )); then
     printf '\n%d/%d tests failed\n' "$failures" "$tests" >&2

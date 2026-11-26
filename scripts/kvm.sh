@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 KVM_SSH_TARGET="${KVM_SSH_TARGET:-pxe}"
-KVM_WEB_URL="${KVM_WEB_URL:-http://10.10.10.81}"
+KVM_WEB_URL="${KVM_WEB_URL:-http://10.10.10.5}"
 KVM_CDP_ENDPOINT="${KVM_CDP_ENDPOINT:-http://127.0.0.1:9222}"
 KVM_CHROMIUM_BIN="${KVM_CHROMIUM_BIN:-chromium}"
 KVM_PORTS_CONFIG="${KVM_PORTS_CONFIG:-$HOME/repos/infrastructure/kvm/kvm-switch-config.example.json}"
