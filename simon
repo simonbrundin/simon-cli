@@ -404,6 +404,30 @@ main_new_repo() {
         return 1
     fi
 
+    # Copy the repo template (excluding VCS metadata and build artifacts)
+    local template_dir="$HOME/repos/repo-template"
+    if [ -d "$template_dir" ]; then
+        echo "📋 Kopierar mallen från $template_dir..."
+        if ! rsync -a \
+            --exclude='.git/' \
+            --exclude='node_modules/' \
+            --exclude='target/' \
+            --exclude='.nuxt/' \
+            --exclude='.output/' \
+            --exclude='bin/' \
+            --exclude='dist/' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            "$template_dir/" "$repo_path/"; then
+            echo "❌ Kunde inte kopiera mallen" >&2
+            cd "$HOME" || return 1
+            rm -rf -- "$repo_path"
+            return 1
+        fi
+    else
+        echo "⚠️  Mallen hittades inte: $template_dir (hoppar över)"
+    fi
+
     if ! cd "$repo_path" || ! git init || ! git checkout -b main; then
         echo "❌ Kunde inte initiera repo: $repo_path" >&2
         cd "$HOME" || return 1
@@ -411,8 +435,13 @@ main_new_repo() {
         return 1
     fi
 
-    if ! printf '# %s\n' "$name" > README.md || ! git add README.md || \
-        ! git commit -m "Initial commit"; then
+    if [ -f README.md ]; then
+        sed -i "1s|.*|# $name|" README.md || true
+    else
+        printf '# %s\n' "$name" > README.md
+    fi
+
+    if ! git add -A || ! git commit -m "Initial commit"; then
         echo "❌ Kunde inte skapa initial commit" >&2
         cd "$HOME" || return 1
         rm -rf -- "$repo_path"
@@ -550,7 +579,7 @@ show_help() {
     echo "  docs              Open documentation links"
     echo "  ip                Show local IP addresses"
     echo "  vpn up            Connect to VPN"
-    echo "  new repo <name>   Create new GitHub repo"
+    echo "  new repo <name>   Create new GitHub repo (copied from repo-template)"
     echo "  new skill         Generate new ctx7 skill"
     echo "  new worktree <name> Create new git worktree"
     echo "  nw <name>         Short for: new worktree (use 'source simon nw <name>') for auto-cd"
