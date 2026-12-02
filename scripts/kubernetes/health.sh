@@ -816,9 +816,13 @@ k8s_health_check_pods() {
         return 0
     fi
 
-    # Pods that are not Running/Completed
+    # Pods that are not Running/Completed, plus pods that are Running but have
+    # no ready container (READY 0/x). Without the second condition a pod that
+    # just restarted is reported as Running for a few seconds while it is in a
+    # CrashLoopBackOff cycle, which makes the check pass on a broken workload.
     local not_running
-    not_running=$(k8s_health_kubectl get pods -A --no-headers 2>/dev/null | awk '$4 != "Running" && $4 != "Completed"')
+    not_running=$(k8s_health_kubectl get pods -A --no-headers 2>/dev/null \
+        | awk '($4 != "Running" && $4 != "Completed") || ($4 == "Running" && $3 ~ /^0\//)')
 
     if [ -z "$not_running" ]; then
         echo -e "${K8S_HEALTH_GREEN}  ✓ Alla $total poddar kör${K8S_HEALTH_RESET}"
